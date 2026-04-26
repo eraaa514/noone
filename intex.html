@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="UTF-8">
+<title>Hangman PRO</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background: linear-gradient(135deg, #fdfbfb, #ebedee);
+    color: #222;
+}
+
+.container {
+    display: flex;
+    justify-content: space-around;
+    padding: 25px;
+}
+
+.game {
+    width: 50%;
+    text-align: center;
+}
+
+#word {
+    margin: 20px auto;
+    display: flex;
+    justify-content: center;
+}
+
+.box {
+    border-bottom: 3px solid #444;
+    margin: 0 4px;
+    font-weight: bold;
+}
+
+/* alfabet */
+#alphabet {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 420px;
+    margin: auto;
+}
+
+.letter {
+    margin: 3px;
+    padding: 6px;
+    width: 28px;
+    font-size: 13px;
+    cursor: pointer;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+}
+
+.letter:hover {
+    transform: scale(1.05);
+    background: #f3f3f3;
+}
+
+.used {
+    background: #ccc;
+    color: #666;
+}
+
+/* popup */
+#popup {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.25);
+    backdrop-filter: blur(5px);
+}
+
+#boxPopup {
+    background: white;
+    padding: 22px;
+    border-radius: 16px;
+    text-align: center;
+}
+
+/* hangman */
+svg {
+    width: 250px;
+    height: 300px;
+}
+
+.part {
+    display: none;
+    stroke: #222;
+    stroke-width: 3;
+    fill: none;
+}
+
+button {
+    padding: 10px 14px;
+    border: none;
+    background: #ff7eb3;
+    color: white;
+    border-radius: 10px;
+    cursor: pointer;
+    margin-top: 8px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="game">
+    <h2>Level: <span id="level">1</span> / 120</h2>
+
+    <div id="word"></div>
+
+    <div id="alphabet"></div>
+
+    <button onclick="useHint()">💡 Hint</button>
+</div>
+
+<div>
+<svg viewBox="0 0 200 300">
+<line x1="10" y1="280" x2="150" y2="280"/>
+<line x1="50" y1="280" x2="50" y2="20"/>
+<line x1="50" y1="20" x2="140" y2="20"/>
+<line x1="140" y1="20" x2="140" y2="50"/>
+
+<circle id="h" class="part" cx="140" cy="70" r="20"/>
+<line id="b" class="part" x1="140" y1="90" x2="140" y2="150"/>
+<line id="a1" class="part" x1="140" y1="110" x2="110" y2="130"/>
+<line id="a2" class="part" x1="140" y1="110" x2="170" y2="130"/>
+<line id="l1" class="part" x1="140" y1="150" x2="110" y2="190"/>
+<line id="l2" class="part" x1="140" y1="150" x2="170" y2="190"/>
+</svg>
+</div>
+
+</div>
+
+<!-- POPUP -->
+<div id="popup">
+<div id="boxPopup">
+<h3 id="msg"></h3>
+<p id="wordReveal"></p>
+<button onclick="next()">Next Level ➡️</button>
+</div>
+</div>
+
+<script>
+
+const allWords = [
+"ari","det","mal","yll",
+"liber","shpi","drite","lule",
+"shkolla","telefon","makine","muzike",
+"kompjuter","programim","internet","algoritem",
+"teknologji","inteligjence","informatike","telekomunikacion"
+];
+
+let level = 1;
+let word, display = [], wrong = 0;
+let hintsUsed = 0;
+
+const alphabet = "abcdefghijklmnopqrstuvwxyzçë".split("");
+const parts = ["h","b","a1","a2","l1","l2"];
+
+function getWordByLevel(level){
+
+    let targetLength;
+
+    if(level === 1) targetLength = 3;
+    else if(level === 2) targetLength = 4;
+    else if(level === 3) targetLength = 5;
+    else if(level === 4) targetLength = 6;
+    else targetLength = Math.min(6 + Math.floor(level / 5), 14);
+
+    let filtered = allWords.filter(w => w.length === targetLength);
+
+    if(filtered.length === 0){
+        filtered = allWords.sort((a,b) => 
+            Math.abs(a.length - targetLength) - Math.abs(b.length - targetLength)
+        ).slice(0,5);
+    }
+
+    return filtered[Math.floor(Math.random()*filtered.length)];
+}
+
+function start(){
+    word = getWordByLevel(level);
+    display = Array(word.length).fill("");
+    wrong = 0;
+    hintsUsed = 0;
+
+    document.getElementById("level").innerText = level;
+
+    parts.forEach(p => document.getElementById(p).style.display="none");
+
+    draw();
+    createAlphabet();
+}
+
+function draw(){
+    let box = document.getElementById("word");
+    box.innerHTML = "";
+
+    let size = word.length > 12 ? 18 : 28;
+
+    display.forEach(l => {
+        let d = document.createElement("div");
+        d.className = "box";
+        d.style.width = size + "px";
+        d.style.fontSize = size + "px";
+        d.innerText = l;
+        box.appendChild(d);
+    });
+}
+
+function createAlphabet(){
+    let box = document.getElementById("alphabet");
+    box.innerHTML = "";
+
+    alphabet.forEach(l => {
+        let d = document.createElement("div");
+        d.innerText = l;
+        d.className = "letter";
+        d.onclick = () => guess(l, d);
+        box.appendChild(d);
+    });
+}
+
+function guess(letter, btn){
+    if(btn.classList.contains("used")) return;
+    btn.classList.add("used");
+
+    let found = false;
+
+    for(let i=0;i<word.length;i++){
+        if(word[i] === letter){
+            display[i] = letter;
+            found = true;
+        }
+    }
+
+    if(!found){
+        document.getElementById(parts[wrong]).style.display="block";
+        wrong++;
+    }
+
+    draw();
+
+    if(!display.includes("")){
+        show("🎉 Fitove!", true);
+    }
+
+    if(wrong === parts.length){
+        show("💀 Humbje!", false);
+    }
+}
+
+/* POPUP */
+function show(text, win){
+    document.getElementById("popup").style.display = "flex";
+    document.getElementById("msg").innerText = text;
+
+    if(!win){
+        document.getElementById("wordReveal").innerText = "Fjala ishte: " + word;
+    } else {
+        document.getElementById("wordReveal").innerText = "";
+    }
+}
+
+function next(){
+    document.getElementById("popup").style.display = "none";
+    level++;
+    if(level > 120) level = 120;
+    start();
+}
+
+function useHint(){
+
+    let maxHints = level <= 15 ? 1 : 2;
+
+    if(hintsUsed >= maxHints){
+        alert("❌ Nuk ke më hint!");
+        return;
+    }
+
+    for(let i=0;i<word.length;i++){
+        if(display[i] === ""){
+            display[i] = word[i];
+            break;
+        }
+    }
+
+    hintsUsed++;
+    draw();
+}
+
+start();
+
+</script>
+
+</body>
+</html>
